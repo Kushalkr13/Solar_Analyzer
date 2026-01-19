@@ -1,0 +1,1331 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Solar Rooftop Analyzer - Enhanced</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet-draw/dist/leaflet.draw.css" />
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: white;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+    }
+    .container {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+    }
+    .header {
+      background: linear-gradient(135deg, #1877f2 0%, #0d5dbf 100%);
+      color: white;
+      padding: 20px 30px;
+      text-align: center;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+    }
+    .header h1 {
+      font-size: 2em;
+      margin-bottom: 5px;
+      font-weight: 600;
+    }
+    .header p {
+      font-size: 0.95em;
+      opacity: 0.95;
+    }
+    .controls {
+      padding: 15px 30px;
+      background: white;
+      border-bottom: 2px solid #e4e6eb;
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .search-container {
+      display: flex;
+      gap: 8px;
+      flex: 1;
+      max-width: 500px;
+      position: relative;
+    }
+    .search-input {
+      flex: 1;
+      padding: 10px 15px;
+      border: 2px solid #e4e6eb;
+      border-radius: 6px;
+      font-size: 14px;
+      transition: all 0.2s;
+    }
+    .search-input:focus {
+      outline: none;
+      border-color: #1877f2;
+      box-shadow: 0 0 0 3px rgba(24, 119, 242, 0.1);
+    }
+    .btn-search {
+      background: #28a745;
+      color: white;
+      padding: 10px 20px;
+      border: none;
+      border-radius: 6px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+      white-space: nowrap;
+    }
+    .btn-search:hover {
+      background: #218838;
+    }
+    .btn-search:disabled {
+      background: #6c757d;
+      cursor: not-allowed;
+    }
+    .search-suggestions {
+      position: absolute;
+      top: 100%;
+      left: 0;
+      right: 80px;
+      background: white;
+      border: 2px solid #e4e6eb;
+      border-top: none;
+      border-radius: 0 0 6px 6px;
+      max-height: 300px;
+      overflow-y: auto;
+      z-index: 1000;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+      display: none;
+    }
+    .suggestion-item {
+      padding: 12px 15px;
+      cursor: pointer;
+      border-bottom: 1px solid #f0f0f0;
+      transition: background 0.2s;
+    }
+    .suggestion-item:hover {
+      background: #f8f9fa;
+    }
+    .suggestion-item:last-child {
+      border-bottom: none;
+    }
+    .suggestion-name {
+      font-weight: 600;
+      color: #1c1e21;
+      margin-bottom: 3px;
+    }
+    .suggestion-address {
+      font-size: 0.85em;
+      color: #65676b;
+    }
+    .btn {
+      padding: 10px 20px;
+      border: none;
+      border-radius: 6px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .btn-draw { background: #1877f2; color: white; }
+    .btn-draw:hover:not(:disabled) { background: #166fe5; }
+    .btn-shade { background: #ff9800; color: white; }
+    .btn-shade:hover:not(:disabled) { background: #f57c00; }
+    .btn-analyze { background: white; color: #1877f2; border: 2px solid #1877f2; }
+    .btn-analyze:hover:not(:disabled) { background: #e7f3ff; }
+    .btn-clear { background: white; color: #dc3545; border: 2px solid #dc3545; }
+    .btn-clear:hover { background: #fff5f5; }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .area-display {
+      margin-left: auto;
+      background: #e7f3ff;
+      padding: 8px 16px;
+      border-radius: 6px;
+      font-weight: 600;
+      border: 1px solid #1877f2;
+      color: #1877f2;
+    }
+    .content-grid {
+      display: grid;
+      grid-template-columns: 1fr 450px;
+      flex: 1;
+      overflow: hidden;
+    }
+    #map {
+      width: 100%;
+      height: 100%;
+      border-right: 2px solid #e4e6eb;
+    }
+    .sidebar {
+      padding: 25px;
+      background: #f8f9fa;
+      overflow-y: auto;
+      height: 100%;
+    }
+    .info-card {
+      background: white;
+      padding: 20px;
+      border-radius: 8px;
+      margin-bottom: 15px;
+      border: 1px solid #e4e6eb;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+    }
+    .info-card h3 {
+      color: #1c1e21;
+      margin-bottom: 15px;
+      font-size: 1.1em;
+      border-bottom: 2px solid #1877f2;
+      padding-bottom: 8px;
+    }
+    .info-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 8px 0;
+      border-bottom: 1px solid #f0f0f0;
+    }
+    .info-row:last-child { border-bottom: none; }
+    .info-label {
+      font-weight: 600;
+      color: #65676b;
+      font-size: 0.9em;
+    }
+    .info-value {
+      color: #1c1e21;
+      font-weight: 500;
+      text-align: right;
+    }
+    .compass-indicator {
+      display: inline-block;
+      padding: 4px 10px;
+      background: #1877f2;
+      color: white;
+      border-radius: 4px;
+      font-size: 0.85em;
+      font-weight: 600;
+    }
+    .efficiency-bar {
+      width: 100%;
+      height: 8px;
+      background: #e4e6eb;
+      border-radius: 4px;
+      overflow: hidden;
+      margin-top: 5px;
+    }
+    .efficiency-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #28a745, #ffc107, #dc3545);
+      transition: width 0.3s;
+    }
+    .status-message {
+      padding: 12px;
+      border-radius: 6px;
+      margin-bottom: 15px;
+      font-weight: 500;
+      font-size: 0.9em;
+    }
+    .status-info { background: #e7f3ff; color: #1877f2; border-left: 4px solid #1877f2; }
+    .status-success { background: #d4edda; color: #155724; border-left: 4px solid #28a745; }
+    .status-warning { background: #fff3cd; color: #856404; border-left: 4px solid #ffc107; }
+    .status-error { background: #f8d7da; color: #721c24; border-left: 4px solid #dc3545; }
+    .recommendations {
+      background: #fff3cd;
+      border-left: 4px solid #ffc107;
+      padding: 12px;
+      border-radius: 6px;
+      margin-top: 10px;
+    }
+    .recommendations ul {
+      margin-left: 20px;
+      margin-top: 8px;
+    }
+    .recommendations li {
+      margin-bottom: 5px;
+      font-size: 0.9em;
+    }
+    .alternative-config {
+      background: #f8f9fa;
+      padding: 10px;
+      border-radius: 4px;
+      margin-top: 8px;
+      border-left: 3px solid #6c757d;
+    }
+    .alternative-config strong {
+      color: #1877f2;
+    }
+    @keyframes pulse {
+      0%, 100% { 
+        transform: scale(1); 
+        box-shadow: 0 0 0 0 rgba(220, 53, 69, 0.7); 
+      }
+      50% { 
+        transform: scale(1.05); 
+        box-shadow: 0 0 0 10px rgba(220, 53, 69, 0); 
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>Solar Rooftop Analyzer</h1>
+      <p>Search your address - Auto-detect buildings - Analyze solar potential</p>
+    </div>
+    <div class="controls">
+      <div class="search-container">
+        <input type="text" id="searchInput" class="search-input" placeholder="Search your address (e.g., '123 Main St, Toronto')" autocomplete="off"/>
+        <div id="searchSuggestions" class="search-suggestions"></div>
+        <button class="btn-search" id="searchBtn">Search</button>
+      </div>
+      <button class="btn btn-draw" id="drawBtn">Draw Roof</button>
+      <button class="btn btn-shade" id="shadeBtn" disabled>Mark Shade</button>
+      <button class="btn btn-analyze" id="analyzeBtn" disabled>Analyze</button>
+      <button class="btn btn-clear" id="clearBtn">Clear All</button>
+      <button class="btn" id="downloadReportBtn" style="background: #28a745; color: white; display: none;">Download Report</button>
+      <div class="area-display">Roof: <span id="areaDisplay">0 m²</span></div>
+    </div>
+    <div class="content-grid">
+      <div id="map"></div>
+      <div class="sidebar">
+        <div id="instructions" class="status-message status-info">
+          <strong>Search your address</strong> above to get started, or click anywhere on the map to detect buildings.
+        </div>
+        <div id="results" style="display: none;">
+          <div class="info-card">
+            <h3>Roof Geometry</h3>
+            <div class="info-row">
+              <span class="info-label">Location</span>
+              <span class="info-value" id="locationText">-</span>
+            </div>
+            <div class="info-row">
+              <span class="info-label">Total Roof Area</span>
+              <span class="info-value" id="totalArea">-</span>
+            </div>
+            <div class="info-row">
+              <span class="info-label">Usable Area</span>
+              <span class="info-value" id="usableArea">-</span>
+            </div>
+            <div class="info-row">
+              <span class="info-label">Shading Loss</span>
+              <span class="info-value" id="shadingLoss">-</span>
+            </div>
+          </div>
+          <div class="info-card">
+            <h3>Optimal Configuration</h3>
+            <div class="info-row">
+              <span class="info-label">Orientation</span>
+              <span class="info-value">
+                <span class="compass-indicator" id="azimuthDirection">-</span>
+                <span id="azimuthValue" style="margin-left: 8px;">-</span>
+              </span>
+            </div>
+            <div class="info-row">
+              <span class="info-label">Panel Tilt Angle</span>
+              <span class="info-value" id="tilt">-</span>
+            </div>
+            <div class="info-row">
+              <span class="info-label">System Capacity</span>
+              <span class="info-value" id="capacity">-</span>
+            </div>
+            <div class="info-row">
+              <span class="info-label">Efficiency vs. Ideal</span>
+              <span class="info-value">
+                <span id="efficiencyPercent">-</span>
+                <div class="efficiency-bar">
+                  <div class="efficiency-fill" id="efficiencyBar" style="width: 0%"></div>
+                </div>
+              </span>
+            </div>
+            <div id="geometryNotes" style="margin-top: 10px; font-size: 0.85em; color: #65676b; font-style: italic;"></div>
+          </div>
+          <div class="info-card">
+            <h3>Energy Production</h3>
+            <div class="info-row">
+              <span class="info-label">Annual Output</span>
+              <span class="info-value" id="annualOutput" style="color: #28a745; font-size: 1.2em; font-weight: 700;">-</span>
+            </div>
+            <div id="monthlyData" style="margin-top: 10px;"></div>
+          </div>
+          <div id="alternativesCard" class="info-card" style="display: none;">
+            <h3>Alternative Orientations</h3>
+            <div id="alternativesContent"></div>
+          </div>
+          <div id="recommendationsCard" class="recommendations" style="display: none;">
+            <strong>Recommendations:</strong>
+            <ul id="recommendationsList"></ul>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+  <script src="https://unpkg.com/leaflet-draw/dist/leaflet.draw.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script>
+    const osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {attribution: '© OpenStreetMap'});
+    const esriSat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {attribution: '© Esri'});
+    const map = L.map('map', {center: [43.7065, -79.3471], zoom: 17, layers: [esriSat]});
+    L.control.layers({"Satellite": esriSat, "Street": osm}).addTo(map);
+    const drawnItems = new L.FeatureGroup();
+    map.addLayer(drawnItems);
+    let roofPolygon = null;
+    let shadePolygons = [];
+    let isDrawingMode = false;
+    let searchMarker = null;
+    let currentAnalysisData = null;
+    let savedMapView = null; // Store the map view when analysis completes
+    const searchInput = document.getElementById('searchInput');
+    const searchBtn = document.getElementById('searchBtn');
+    const searchSuggestions = document.getElementById('searchSuggestions');
+    let searchTimeout;
+
+    searchBtn.addEventListener('click', () => {
+      const query = searchInput.value.trim();
+      if (query) searchLocation(query);
+    });
+
+    searchInput.addEventListener('keypress', (e) => {
+      if (e.key === 'Enter') {
+        const query = searchInput.value.trim();
+        if (query) {
+          searchLocation(query);
+          searchSuggestions.style.display = 'none';
+        }
+      }
+    });
+
+    searchInput.addEventListener('input', (e) => {
+      clearTimeout(searchTimeout);
+      const query = e.target.value.trim();
+      if (query.length < 3) {
+        searchSuggestions.style.display = 'none';
+        return;
+      }
+      searchTimeout = setTimeout(() => fetchSuggestions(query), 300);
+    });
+
+    document.addEventListener('click', (e) => {
+      if (!searchInput.contains(e.target) && !searchSuggestions.contains(e.target)) {
+        searchSuggestions.style.display = 'none';
+      }
+    });
+
+    async function fetchSuggestions(query) {
+      try {
+        searchBtn.disabled = true;
+        searchBtn.textContent = 'Searching...';
+        const response = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}&limit=5&addressdetails=1`);
+        const results = await response.json();
+        searchBtn.disabled = false;
+        searchBtn.textContent = 'Search';
+        if (results.length > 0) {
+          displaySuggestions(results);
+        } else {
+          searchSuggestions.innerHTML = '<div class="suggestion-item" style="color: #999;">No results found</div>';
+          searchSuggestions.style.display = 'block';
+        }
+      } catch (error) {
+        console.error('Search error:', error);
+        searchBtn.disabled = false;
+        searchBtn.textContent = 'Search';
+      }
+    }
+
+    function displaySuggestions(results) {
+      searchSuggestions.innerHTML = results.map(result => `
+        <div class="suggestion-item" data-lat="${result.lat}" data-lon="${result.lon}" data-name="${result.display_name}">
+          <div class="suggestion-name">${result.name || result.display_name.split(',')[0]}</div>
+          <div class="suggestion-address">${result.display_name}</div>
+        </div>
+      `).join('');
+      document.querySelectorAll('.suggestion-item').forEach(item => {
+        item.addEventListener('click', () => {
+          if (!item.dataset.lat) return;
+          const lat = parseFloat(item.dataset.lat);
+          const lon = parseFloat(item.dataset.lon);
+          const name = item.dataset.name;
+          searchInput.value = name.split(',').slice(0, 2).join(',');
+          searchSuggestions.style.display = 'none';
+          goToLocation(lat, lon, name);
+        });
+      });
+      searchSuggestions.style.display = 'block';
+    }
+
+    async function searchLocation(query) {
+      document.getElementById('instructions').innerHTML = '<strong>Searching for location...</strong>';
+      document.getElementById('instructions').className = 'status-message status-info';
+      searchBtn.disabled = true;
+      searchBtn.textContent = 'Searching...';
+      try {
+        const response = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}&limit=1&addressdetails=1`);
+        const results = await response.json();
+        searchBtn.disabled = false;
+        searchBtn.textContent = 'Search';
+        if (results.length === 0) {
+          document.getElementById('instructions').innerHTML = '<strong>Location not found.</strong> Try a different address or be more specific.';
+          document.getElementById('instructions').className = 'status-message status-error';
+          return;
+        }
+        const result = results[0];
+        goToLocation(parseFloat(result.lat), parseFloat(result.lon), result.display_name);
+      } catch (error) {
+        searchBtn.disabled = false;
+        searchBtn.textContent = 'Search';
+        document.getElementById('instructions').innerHTML = '<strong>Search failed.</strong> Check your internet connection.';
+        document.getElementById('instructions').className = 'status-message status-error';
+      }
+    }
+
+    function goToLocation(lat, lon, displayName = '') {
+      if (searchMarker) map.removeLayer(searchMarker);
+      searchMarker = L.marker([lat, lon], {
+        icon: L.icon({
+          iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-red.png',
+          shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/0.7.7/images/marker-shadow.png',
+          iconSize: [25, 41], iconAnchor: [12, 41], popupAnchor: [1, -34], shadowSize: [41, 41]
+        })
+      }).addTo(map);
+      const popupText = displayName ? `<b>${displayName.split(',').slice(0, 2).join(',')}</b><br><small>Click on building to analyze or draw manually</small>` : '<b>Searched Location</b><br><small>Click on building to analyze or draw manually</small>';
+      searchMarker.bindPopup(popupText).openPopup();
+      map.flyTo([lat, lon], 19, {duration: 1.5});
+      document.getElementById('instructions').innerHTML = '<strong>Location found!</strong> Click on a building on the map to analyze it, or click "Draw Roof" to trace manually.';
+      document.getElementById('instructions').className = 'status-message status-success';
+    }
+
+    async function analyzeBuildingAtLocation(lat, lon) {
+      document.getElementById('instructions').innerHTML = '<strong>Detecting building at this location...</strong>';
+      document.getElementById('instructions').className = 'status-message status-info';
+      try {
+        const response = await fetch('/analyze', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({lat, lon})
+        });
+        if (!response.ok) {
+          const errorData = await response.json();
+          throw new Error(errorData.details || 'Analysis failed');
+        }
+        const data = await response.json();
+        if (data.building_coords && data.building_coords.length > 0) {
+          if (roofPolygon) {
+            drawnItems.removeLayer(roofPolygon);
+            roofPolygon = null;
+          }
+          roofPolygon = L.polygon(data.building_coords, {color: '#1877f2', fillOpacity: 0.3, weight: 3}).addTo(drawnItems);
+          document.getElementById('areaDisplay').textContent = data.total_area_m2.toFixed(2) + ' m²';
+          document.getElementById('shadeBtn').disabled = false;
+          document.getElementById('analyzeBtn').disabled = false;
+        }
+        displayResults(data);
+      } catch (error) {
+        console.error('Analysis error:', error);
+        document.getElementById('instructions').innerHTML = '<strong>Error:</strong> ' + error.message + '. No building found at this location. Try drawing manually or click elsewhere.';
+        document.getElementById('instructions').className = 'status-message status-error';
+      }
+    }
+
+    function calculateArea(latlngs) {
+      if (latlngs.length < 3) return 0;
+      const R = 6371000;
+      const latAvg = latlngs.reduce((sum, ll) => sum + ll.lat, 0) / latlngs.length;
+      const points = latlngs.map(ll => {
+        const x = (ll.lng - latlngs[0].lng) * Math.PI / 180 * R * Math.cos(latAvg * Math.PI / 180);
+        const y = (ll.lat - latlngs[0].lat) * Math.PI / 180 * R;
+        return {x, y};
+      });
+      let area = 0;
+      for (let i = 0; i < points.length; i++) {
+        const j = (i + 1) % points.length;
+        area += points[i].x * points[j].y - points[j].x * points[i].y;
+      }
+      return Math.abs(area) / 2;
+    }
+
+    document.getElementById('drawBtn').addEventListener('click', () => {
+      if (roofPolygon) {
+        alert('Clear Existing Polygon First!\n\nPlease click the "Clear All" button before drawing a new roof polygon.');
+        document.getElementById('instructions').innerHTML = '<strong>Error:</strong> Clear existing roof first! Click "Clear All" button.';
+        document.getElementById('instructions').className = 'status-message status-error';
+        const clearBtn = document.getElementById('clearBtn');
+        clearBtn.style.animation = 'pulse 0.5s ease-in-out 3';
+        setTimeout(() => {clearBtn.style.animation = '';}, 1500);
+        return;
+      }
+      document.getElementById('instructions').innerHTML = '<strong>Drawing Mode:</strong> Click corners of roof, double-click to finish.';
+      document.getElementById('instructions').className = 'status-message status-warning';
+      document.getElementById('drawBtn').disabled = true;
+      isDrawingMode = true;
+      new L.Draw.Polygon(map, {shapeOptions: {color: '#1877f2', fillOpacity: 0.3, weight: 3}}).enable();
+    });
+
+    document.getElementById('shadeBtn').addEventListener('click', () => {
+      document.getElementById('instructions').innerHTML = '<strong>Shading Mode:</strong> Draw over shaded areas (trees, chimneys, etc).';
+      document.getElementById('instructions').className = 'status-message status-warning';
+      document.getElementById('shadeBtn').disabled = true;
+      isDrawingMode = true;
+      new L.Draw.Polygon(map, {shapeOptions: {color: '#ff9800', fillOpacity: 0.4, weight: 2}}).enable();
+    });
+
+    document.getElementById('analyzeBtn').addEventListener('click', async () => {
+      if (!roofPolygon) {
+        alert('No roof polygon found! Please draw a roof first.');
+        return;
+      }
+      const roofLatLngs = roofPolygon.getLatLngs()[0];
+      const roofArea = calculateArea(roofLatLngs);
+      let shadingArea = 0;
+      for (const shade of shadePolygons) {
+        shadingArea += calculateArea(shade.getLatLngs()[0]);
+      }
+      const center = roofPolygon.getBounds().getCenter();
+      document.getElementById('instructions').innerHTML = '<strong>Analyzing your custom roof...</strong>';
+      document.getElementById('instructions').className = 'status-message status-info';
+      try {
+        const response = await fetch('/analyze', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({
+            lat: center.lat,
+            lon: center.lng,
+            area: roofArea,
+            total_area: roofArea,
+            shading_loss: shadingArea,
+            roof_coords: roofLatLngs.map(ll => ({lat: ll.lat, lng: ll.lng}))
+          })
+        });
+        if (!response.ok) throw new Error('Analysis failed');
+        const data = await response.json();
+        displayResults(data);
+      } catch (error) {
+        console.error('Analysis error:', error);
+        document.getElementById('instructions').innerHTML = '<strong>Error:</strong> ' + error.message;
+        document.getElementById('instructions').className = 'status-message status-error';
+      }
+    });
+
+    document.getElementById('clearBtn').addEventListener('click', () => {
+      drawnItems.clearLayers();
+      roofPolygon = null;
+      shadePolygons = [];
+      isDrawingMode = false;
+      if (searchMarker) {
+        map.removeLayer(searchMarker);
+        searchMarker = null;
+      }
+      searchInput.value = '';
+      document.getElementById('areaDisplay').textContent = '0 m²';
+      document.getElementById('drawBtn').disabled = false;
+      document.getElementById('shadeBtn').disabled = true;
+      document.getElementById('analyzeBtn').disabled = true;
+      document.getElementById('results').style.display = 'none';
+      document.getElementById('instructions').innerHTML = '<strong>Search your address</strong> above to get started, or click anywhere on the map.';
+      document.getElementById('instructions').className = 'status-message status-info';
+      document.getElementById('downloadReportBtn').style.display = 'none';
+      savedMapView = null; // Clear saved view
+    });
+
+    map.on(L.Draw.Event.CREATED, (event) => {
+      const layer = event.layer;
+      const latlngs = layer.getLatLngs()[0];
+      if (!roofPolygon) {
+        roofPolygon = layer;
+        drawnItems.addLayer(layer);
+        isDrawingMode = false;
+        document.getElementById('drawBtn').disabled = false;
+        const area = calculateArea(latlngs);
+        document.getElementById('areaDisplay').textContent = area.toFixed(2) + ' m²';
+        document.getElementById('shadeBtn').disabled = false;
+        document.getElementById('analyzeBtn').disabled = false;
+        document.getElementById('instructions').innerHTML = '<strong>Roof drawn!</strong> Mark shaded areas if any, then click "Analyze".';
+        document.getElementById('instructions').className = 'status-message status-success';
+      } else {
+        shadePolygons.push(layer);
+        drawnItems.addLayer(layer);
+        isDrawingMode = false;
+        document.getElementById('shadeBtn').disabled = false;
+      }
+    });
+
+    map.on('click', async (e) => {
+      if (isDrawingMode || roofPolygon) return;
+      const {lat, lng} = e.latlng;
+      analyzeBuildingAtLocation(lat, lng);
+    });
+
+    function displayResults(data) {
+      document.getElementById('results').style.display = 'block';
+      document.getElementById('locationText').textContent = `${data.lat.toFixed(4)}, ${data.lon.toFixed(4)}`;
+      document.getElementById('totalArea').textContent = `${data.total_area_m2} m²`;
+      document.getElementById('usableArea').textContent = `${data.area_m2} m²`;
+      document.getElementById('shadingLoss').textContent = data.shading_loss_m2 > 0 ? `${data.shading_loss_m2} m² (${data.shading_percent}%)` : 'None';
+      document.getElementById('azimuthDirection').textContent = data.azimuth_direction || 'South';
+      document.getElementById('azimuthValue').textContent = `${data.azimuth}°`;
+      document.getElementById('tilt').textContent = `${data.tilt}°`;
+      document.getElementById('capacity').textContent = `${data.capacity_kW} kW`;
+      const efficiency = (data.efficiency_vs_ideal || 1.0) * 100;
+      document.getElementById('efficiencyPercent').textContent = `${efficiency.toFixed(0)}%`;
+      document.getElementById('efficiencyBar').style.width = `${efficiency}%`;
+      document.getElementById('geometryNotes').textContent = data.geometry_notes || '';
+      document.getElementById('annualOutput').textContent = `${data.annual_kWh.toLocaleString()} kWh/year`;
+      const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      const monthlyHTML = months.map((m, i) => `<div class="info-row"><span class="info-label">${m}</span><span class="info-value">${data.monthly_kWh[i]} kWh</span></div>`).join('');
+      document.getElementById('monthlyData').innerHTML = monthlyHTML;
+      if (data.alternatives && data.alternatives.length > 0) {
+        document.getElementById('alternativesCard').style.display = 'block';
+        const altHTML = data.alternatives.map(alt => `<div class="alternative-config"><strong>${alt.direction}</strong> (${alt.azimuth}°): ${alt.annual_kWh.toLocaleString()} kWh/year (${(alt.efficiency_factor * 100).toFixed(0)}% efficiency)</div>`).join('');
+        document.getElementById('alternativesContent').innerHTML = altHTML;
+      } else {
+        document.getElementById('alternativesCard').style.display = 'none';
+      }
+      if (data.recommendations && data.recommendations.length > 0) {
+        document.getElementById('recommendationsCard').style.display = 'block';
+        const recHTML = data.recommendations.map(rec => `<li>${rec}</li>`).join('');
+        document.getElementById('recommendationsList').innerHTML = recHTML;
+      } else {
+        document.getElementById('recommendationsCard').style.display = 'none';
+      }
+      document.getElementById('instructions').innerHTML = '<strong>Analysis Complete!</strong> Review the results below.';
+      document.getElementById('instructions').className = 'status-message status-success';
+      currentAnalysisData = data;
+      document.getElementById('downloadReportBtn').style.display = 'inline-block';
+      
+      // Ensure map view is saved (in case it wasn't saved earlier)
+      if (!savedMapView && roofPolygon) {
+        savedMapView = {
+          center: map.getCenter(),
+          zoom: map.getZoom(),
+          bounds: roofPolygon.getBounds()
+        };
+      }
+    }
+
+    document.getElementById('downloadReportBtn').addEventListener('click', async () => {
+      if (!currentAnalysisData) {
+        alert('No analysis data available. Please analyze a building first.');
+        return;
+      }
+      
+      document.getElementById('downloadReportBtn').textContent = 'Generating...';
+      document.getElementById('downloadReportBtn').disabled = true;
+      
+      try {
+        await generatePDFReport(currentAnalysisData);
+      } catch (error) {
+        console.error('PDF generation error:', error);
+        alert('Failed to generate PDF report. Please try again.');
+      } finally {
+        document.getElementById('downloadReportBtn').textContent = 'Download Report';
+        document.getElementById('downloadReportBtn').disabled = false;
+      }
+    });
+
+    async function generatePDFReport(data) {
+      const { jsPDF } = window.jspdf;
+      const pdf = new jsPDF('p', 'mm', 'a4');
+      const pageWidth = 210;
+      const pageHeight = 297;
+      const margin = 15;
+      let yPos = margin;
+
+      // Helper function to add new page
+      function checkPageBreak(requiredSpace) {
+        if (yPos + requiredSpace > pageHeight - margin) {
+          pdf.addPage();
+          yPos = margin;
+          return true;
+        }
+        return false;
+      }
+
+      // Header
+      pdf.setFillColor(24, 119, 242);
+      pdf.rect(0, 0, pageWidth, 35, 'F');
+      pdf.setTextColor(255, 255, 255);
+      pdf.setFontSize(24);
+      pdf.setFont(undefined, 'bold');
+      pdf.text('Solar Rooftop Analysis Report', pageWidth / 2, 15, { align: 'center' });
+      pdf.setFontSize(11);
+      pdf.setFont(undefined, 'normal');
+      pdf.text(`Generated: ${new Date().toLocaleDateString()}`, pageWidth / 2, 25, { align: 'center' });
+      yPos = 45;
+
+      // ============================================================
+      // USE LEAFLET-IMAGE LIBRARY APPROACH (CANVAS BASED)
+      // ============================================================
+      let imgData;
+      
+      try {
+        // 1. Position map to show the roof nicely
+        if (roofPolygon) {
+          map.fitBounds(roofPolygon.getBounds(), { 
+            padding: [80, 80],
+            animate: false
+          });
+        }
+        
+        // 2. Wait for tiles to load
+        await new Promise(resolve => setTimeout(resolve, 1500));
+        
+        // 3. Use leaflet-image library (load it dynamically)
+        await new Promise((resolve, reject) => {
+          if (window.leafletImage) {
+            resolve();
+            return;
+          }
+          const script = document.createElement('script');
+          script.src = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet-image/0.4.0/leaflet-image.min.js';
+          script.onload = resolve;
+          script.onerror = reject;
+          document.head.appendChild(script);
+        });
+        
+        // 4. Capture map with leaflet-image
+        imgData = await new Promise((resolve, reject) => {
+          window.leafletImage(map, (err, canvas) => {
+            if (err) {
+              reject(err);
+            } else {
+              resolve(canvas.toDataURL('image/jpeg', 0.9));
+            }
+          });
+        });
+        
+      } catch (error) {
+        console.error('Leaflet-image failed, trying html2canvas:', error);
+        
+        try {
+          // Fallback to html2canvas with better settings
+          const mapElement = document.getElementById('map');
+          const controls = mapElement.querySelectorAll('.leaflet-control-container');
+          controls.forEach(ctrl => ctrl.style.visibility = 'hidden');
+          
+          const canvas = await html2canvas(mapElement, {
+            useCORS: true,
+            allowTaint: false,
+            backgroundColor: '#ffffff',
+            scale: 1.5,
+            logging: false,
+            foreignObjectRendering: false,
+            imageTimeout: 0
+          });
+          
+          imgData = canvas.toDataURL('image/jpeg', 0.9);
+          controls.forEach(ctrl => ctrl.style.visibility = 'visible');
+          
+        } catch (error2) {
+          console.error('Both methods failed, using fallback:', error2);
+          
+          // Final fallback - professional info card
+          const canvas = document.createElement('canvas');
+          canvas.width = 1200;
+          canvas.height = 800;
+          const ctx = canvas.getContext('2d');
+          
+          const gradient = ctx.createLinearGradient(0, 0, 0, canvas.height);
+          gradient.addColorStop(0, '#1877f2');
+          gradient.addColorStop(1, '#0d5dbf');
+          ctx.fillStyle = gradient;
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.95)';
+          ctx.fillRect(100, 150, canvas.width - 200, canvas.height - 300);
+          
+          ctx.fillStyle = '#1877f2';
+          ctx.font = 'bold 56px Arial';
+          ctx.textAlign = 'center';
+          ctx.fillText('Solar Rooftop Analysis', canvas.width/2, 280);
+          
+          ctx.fillStyle = '#333';
+          ctx.font = '36px Arial';
+          ctx.fillText(`Location: ${data.lat.toFixed(4)}, ${data.lon.toFixed(4)}`, canvas.width/2, 360);
+          ctx.fillText(`Roof Area: ${data.total_area_m2} m²`, canvas.width/2, 420);
+          ctx.fillText(`System Capacity: ${data.capacity_kW} kW`, canvas.width/2, 480);
+          ctx.fillText(`Annual Output: ${data.annual_kWh.toLocaleString()} kWh`, canvas.width/2, 540);
+          
+          imgData = canvas.toDataURL('image/jpeg', 0.9);
+        }
+      }
+      
+      const imgWidth = pageWidth - 2 * margin;
+      const imgHeight = imgWidth * 0.67;
+      
+      // Site Overview on first page
+      pdf.setFontSize(16);
+      pdf.setFont(undefined, 'bold');
+      pdf.setTextColor(24, 119, 242);
+      pdf.text('1. Site Overview', margin, yPos);
+      yPos += 10;
+      
+      if (yPos + imgHeight > pageHeight - margin) {
+        pdf.addPage();
+        yPos = margin;
+      }
+      
+      pdf.addImage(imgData, 'JPEG', margin, yPos, imgWidth, imgHeight);
+      yPos += imgHeight + 10;
+      // Location Details
+      pdf.addPage();
+      yPos = margin;
+      pdf.setFontSize(16);
+      pdf.setFont(undefined, 'bold');
+      pdf.setTextColor(24, 119, 242);
+      pdf.text('2. Location Details', margin, yPos);
+      yPos += 10;
+
+      pdf.setFontSize(11);
+      pdf.setFont(undefined, 'normal');
+      pdf.setTextColor(0, 0, 0);
+      const locationData = [
+        ['Coordinates:', `${data.lat.toFixed(6)}, ${data.lon.toFixed(6)}`],
+        ['Total Roof Area:', `${data.total_area_m2} m²`],
+        ['Usable Area:', `${data.area_m2} m² (after shading deduction)`],
+        ['Shading Loss:', data.shading_loss_m2 > 0 ? `${data.shading_loss_m2} m² (${data.shading_percent}%)` : 'None']
+      ];
+
+      locationData.forEach(([label, value]) => {
+        checkPageBreak(8);
+        pdf.setFont(undefined, 'bold');
+        pdf.text(label, margin, yPos);
+        pdf.setFont(undefined, 'normal');
+        pdf.text(value, margin + 60, yPos);
+        yPos += 8;
+      });
+
+      // System Configuration
+      yPos += 5;
+      checkPageBreak(60);
+      pdf.setFontSize(16);
+      pdf.setFont(undefined, 'bold');
+      pdf.setTextColor(24, 119, 242);
+      pdf.text('3. Optimal System Configuration', margin, yPos);
+      yPos += 10;
+
+      pdf.setFontSize(11);
+      pdf.setTextColor(0, 0, 0);
+      const configData = [
+        ['Panel Orientation:', `${data.azimuth_direction} (${data.azimuth}°)`],
+        ['Panel Tilt Angle:', `${data.tilt}°`],
+        ['System Capacity:', `${data.capacity_kW} kW`],
+        ['Efficiency vs Ideal:', `${((data.efficiency_vs_ideal || 1.0) * 100).toFixed(0)}%`]
+      ];
+
+      configData.forEach(([label, value]) => {
+        checkPageBreak(8);
+        pdf.setFont(undefined, 'bold');
+        pdf.text(label, margin, yPos);
+        pdf.setFont(undefined, 'normal');
+        pdf.text(value, margin + 60, yPos);
+        yPos += 8;
+      });
+
+      if (data.geometry_notes) {
+        yPos += 3;
+        checkPageBreak(15);
+        pdf.setFontSize(9);
+        pdf.setTextColor(100, 100, 100);
+        const splitNotes = pdf.splitTextToSize(data.geometry_notes, pageWidth - 2 * margin);
+        pdf.text(splitNotes, margin, yPos);
+        yPos += splitNotes.length * 5 + 5;
+      }
+
+      // Panel Specifications
+      yPos += 5;
+      checkPageBreak(70);
+      pdf.setFontSize(16);
+      pdf.setFont(undefined, 'bold');
+      pdf.setTextColor(24, 119, 242);
+      pdf.text('4. Recommended Panel Specifications', margin, yPos);
+      yPos += 10;
+
+      const panelCount = Math.floor((data.area_m2 * 0.75) / 2.0);
+      const panelSpecs = [
+        ['Panel Type:', 'Monocrystalline Silicon (recommended)'],
+        ['Panel Wattage:', '400W per panel'],
+        ['Panel Dimensions:', '2.0m × 1.0m per panel'],
+        ['Number of Panels:', `${panelCount} panels`],
+        ['Module Efficiency:', '20-22%'],
+        ['Temperature Coefficient:', '-0.35%/°C'],
+        ['Warranty:', '25 years performance, 10 years product']
+      ];
+
+      pdf.setFontSize(11);
+      pdf.setTextColor(0, 0, 0);
+      panelSpecs.forEach(([label, value]) => {
+        checkPageBreak(8);
+        pdf.setFont(undefined, 'bold');
+        pdf.text(label, margin, yPos);
+        pdf.setFont(undefined, 'normal');
+        pdf.text(value, margin + 65, yPos);
+        yPos += 8;
+      });
+
+      // Module Type Comparison
+      yPos += 8;
+      checkPageBreak(50);
+      pdf.setFontSize(14);
+      pdf.setFont(undefined, 'bold');
+      pdf.text('Module Type Comparison:', margin, yPos);
+      yPos += 8;
+
+      pdf.setFontSize(10);
+      pdf.setFont(undefined, 'normal');
+      
+      // Monocrystalline
+      pdf.setFont(undefined, 'bold');
+      pdf.text('Monocrystalline (Recommended):', margin + 5, yPos);
+      yPos += 6;
+      pdf.setFont(undefined, 'normal');
+      const monoPoints = [
+        '+ Higher efficiency (20-22%)',
+        '+ Better performance in low light',
+        '+ Longer lifespan (25+ years)',
+        '+ More space-efficient',
+        '- Higher upfront cost'
+      ];
+      monoPoints.forEach(point => {
+        checkPageBreak(5);
+        pdf.text(point, margin + 10, yPos);
+        yPos += 5;
+      });
+
+      yPos += 3;
+      checkPageBreak(25);
+      
+      // Polycrystalline
+      pdf.setFont(undefined, 'bold');
+      pdf.text('Polycrystalline (Alternative):', margin + 5, yPos);
+      yPos += 6;
+      pdf.setFont(undefined, 'normal');
+      const polyPoints = [
+        '+ Lower upfront cost',
+        '+ Good for large roof areas',
+        '- Lower efficiency (15-18%)',
+        '- Requires more space',
+        '- Shorter warranty period'
+      ];
+      polyPoints.forEach(point => {
+        checkPageBreak(5);
+        pdf.text(point, margin + 10, yPos);
+        yPos += 5;
+      });
+      yPos += 5;
+
+      // Inverter Requirements
+      yPos += 5;
+      checkPageBreak(50);
+      pdf.setFontSize(16);
+      pdf.setFont(undefined, 'bold');
+      pdf.setTextColor(24, 119, 242);
+      pdf.text('5. Inverter Requirements', margin, yPos);
+      yPos += 10;
+
+      const inverterType = data.capacity_kW < 10 ? 'String Inverter' : 'Central Inverter';
+      const inverterCapacity = (data.capacity_kW * 1.1).toFixed(1);
+      
+      const inverterSpecs = [
+        ['Inverter Type:', inverterType],
+        ['Recommended Capacity:', `${inverterCapacity} kW`],
+        ['Efficiency:', '> 97%'],
+        ['Protection:', 'IP65 rated, surge protection'],
+        ['Monitoring:', 'WiFi/Ethernet connectivity']
+      ];
+
+      pdf.setFontSize(11);
+      pdf.setTextColor(0, 0, 0);
+      inverterSpecs.forEach(([label, value]) => {
+        checkPageBreak(8);
+        pdf.setFont(undefined, 'bold');
+        pdf.text(label, margin, yPos);
+        pdf.setFont(undefined, 'normal');
+        pdf.text(value, margin + 65, yPos);
+        yPos += 8;
+      });
+
+      // Energy Production
+      yPos += 5;
+      checkPageBreak(15);
+      pdf.setFontSize(16);
+      pdf.setFont(undefined, 'bold');
+      pdf.setTextColor(24, 119, 242);
+      pdf.text('6. Energy Production Forecast', margin, yPos);
+      yPos += 10;
+
+      pdf.setFontSize(14);
+      pdf.setTextColor(40, 167, 69);
+      pdf.text(`${data.annual_kWh.toLocaleString()} kWh/year`, margin, yPos);
+      yPos += 10;
+
+      // Performance Ratio
+      pdf.setFontSize(11);
+      pdf.setTextColor(0, 0, 0);
+      pdf.setFont(undefined, 'bold');
+      pdf.text('Performance Ratio (PR):', margin, yPos);
+      yPos += 6;
+      pdf.setFont(undefined, 'normal');
+      pdf.setFontSize(10);
+      
+      const performanceRatio = 0.75; // 75% PR is standard
+      const prExplanation = [
+        `Expected PR: ${(performanceRatio * 100).toFixed(0)}% (Industry standard)`,
+        'Accounts for: System losses (14%), temperature effects, soiling, wiring losses',
+        'Real-world efficiency factor already applied to production estimates'
+      ];
+      
+      prExplanation.forEach(line => {
+        checkPageBreak(5);
+        pdf.text(`• ${line}`, margin + 5, yPos);
+        yPos += 5;
+      });
+      yPos += 5;
+
+      pdf.setFontSize(11);
+      pdf.setTextColor(0, 0, 0);
+      pdf.setFont(undefined, 'normal');
+      pdf.text('Monthly Breakdown:', margin, yPos);
+      yPos += 8;
+
+      const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      months.forEach((month, i) => {
+        if (i % 3 === 0 && i > 0) {
+          yPos += 6;
+          checkPageBreak(6);
+        }
+        const xOffset = margin + (i % 3) * 60;
+        pdf.text(`${month}: ${data.monthly_kWh[i]} kWh`, xOffset, yPos);
+        if (i % 3 === 2) yPos += 6;
+      });
+      yPos += 8;
+
+      // 25-Year Production Forecast
+      yPos += 5;
+      checkPageBreak(40);
+      pdf.setFontSize(14);
+      pdf.setFont(undefined, 'bold');
+      pdf.text('25-Year Production Forecast:', margin, yPos);
+      yPos += 8;
+
+      pdf.setFontSize(10);
+      pdf.setFont(undefined, 'normal');
+      const degradationRate = 0.5; // 0.5% per year
+      let cumulativeProduction = 0;
+      
+      [1, 5, 10, 15, 20, 25].forEach(year => {
+        checkPageBreak(6);
+        const efficiency = 1 - (degradationRate * year / 100);
+        const yearlyProduction = Math.round(data.annual_kWh * efficiency);
+        cumulativeProduction += yearlyProduction * (year === 1 ? 1 : year === 5 ? 4 : 5);
+        pdf.text(`Year ${year}: ${yearlyProduction.toLocaleString()} kWh/year`, margin + 5, yPos);
+        yPos += 6;
+      });
+      
+      yPos += 3;
+      pdf.setFont(undefined, 'bold');
+      pdf.text(`Total 25-Year Production: ${Math.round(cumulativeProduction).toLocaleString()} kWh`, margin, yPos);
+      yPos += 10;
+
+      // Alternative Orientations
+      if (data.alternatives && data.alternatives.length > 0) {
+        yPos += 5;
+        checkPageBreak(50);
+        pdf.setFontSize(14);
+        pdf.setFont(undefined, 'bold');
+        pdf.setTextColor(24, 119, 242);
+        pdf.text('Alternative Roof Orientations:', margin, yPos);
+        yPos += 8;
+
+        pdf.setFontSize(10);
+        pdf.setTextColor(0, 0, 0);
+        pdf.setFont(undefined, 'normal');
+        pdf.text('If multiple roof planes are available, consider these alternatives:', margin, yPos);
+        yPos += 8;
+
+        data.alternatives.forEach((alt, index) => {
+          checkPageBreak(15);
+          pdf.setFont(undefined, 'bold');
+          pdf.text(`Option ${index + 1}: ${alt.direction} (${alt.azimuth}°)`, margin + 5, yPos);
+          yPos += 6;
+          pdf.setFont(undefined, 'normal');
+          pdf.text(`Annual Production: ${alt.annual_kWh.toLocaleString()} kWh/year`, margin + 10, yPos);
+          yPos += 5;
+          pdf.text(`Efficiency: ${(alt.efficiency_factor * 100).toFixed(0)}% of ideal`, margin + 10, yPos);
+          yPos += 5;
+          pdf.text(`Roof Coverage: ${(alt.relative_area * 100).toFixed(0)}%`, margin + 10, yPos);
+          yPos += 8;
+        });
+        yPos += 5;
+      }
+
+      // Financial Analysis
+      yPos += 5;
+      checkPageBreak(70);
+      pdf.setFontSize(16);
+      pdf.setFont(undefined, 'bold');
+      pdf.setTextColor(24, 119, 242);
+      pdf.text('7. Financial Estimates', margin, yPos);
+      yPos += 10;
+
+      const costPerWatt = 1.5; // USD per watt
+      const installationCost = Math.round(data.capacity_kW * 1000 * costPerWatt);
+      const electricityRate = 0.12; // USD per kWh
+      const annualSavings = Math.round(data.annual_kWh * electricityRate);
+      const paybackYears = (installationCost / annualSavings).toFixed(1);
+
+      const financialData = [
+        ['Estimated Installation Cost:', `${installationCost.toLocaleString()} USD`],
+        ['Cost per Watt:', `${costPerWatt}/W`],
+        ['Annual Electricity Savings:', `${annualSavings.toLocaleString()}/year`],
+        ['Simple Payback Period:', `${paybackYears} years`],
+        ['25-Year Savings:', `${(annualSavings * 25).toLocaleString()} USD`],
+        ['ROI (25 years):', `${((annualSavings * 25 / installationCost) * 100).toFixed(0)}%`]
+      ];
+
+      pdf.setFontSize(11);
+      pdf.setTextColor(0, 0, 0);
+      pdf.setFont(undefined, 'normal');
+      financialData.forEach(([label, value]) => {
+        checkPageBreak(8);
+        pdf.setFont(undefined, 'bold');
+        pdf.text(label, margin, yPos);
+        pdf.setFont(undefined, 'normal');
+        pdf.text(value, margin + 75, yPos);
+        yPos += 8;
+      });
+
+      pdf.setFontSize(9);
+      pdf.setTextColor(150, 150, 150);
+      yPos += 3;
+      const disclaimer = 'Note: Costs are estimates and may vary based on location, installation complexity, and current market rates. Consult local installers for accurate quotes.';
+      const splitDisclaimer = pdf.splitTextToSize(disclaimer, pageWidth - 2 * margin);
+      pdf.text(splitDisclaimer, margin, yPos);
+      yPos += splitDisclaimer.length * 4 + 10;
+
+      // Environmental Impact
+      yPos += 5;
+      checkPageBreak(50);
+      pdf.setFontSize(16);
+      pdf.setFont(undefined, 'bold');
+      pdf.setTextColor(24, 119, 242);
+      pdf.text('8. Environmental Impact', margin, yPos);
+      yPos += 10;
+
+      const co2PerKWh = 0.5; // kg CO2 per kWh
+      const annualCO2Offset = Math.round(data.annual_kWh * co2PerKWh);
+      const treesEquivalent = Math.round(annualCO2Offset / 20);
+      const carsOffRoad = (annualCO2Offset / 4600).toFixed(1);
+
+      const environmentalData = [
+        ['Annual CO2 Offset:', `${annualCO2Offset.toLocaleString()} kg`],
+        ['25-Year CO2 Offset:', `${(annualCO2Offset * 25 / 1000).toFixed(1)} tons`],
+        ['Equivalent Trees Planted:', `${treesEquivalent} trees/year`],
+        ['Cars Off Road Equivalent:', `${carsOffRoad} cars/year`]
+      ];
+
+      pdf.setFontSize(11);
+      pdf.setTextColor(0, 0, 0);
+      pdf.setFont(undefined, 'normal');
+      environmentalData.forEach(([label, value]) => {
+        checkPageBreak(8);
+        pdf.setFont(undefined, 'bold');
+        pdf.text(label, margin, yPos);
+        pdf.setFont(undefined, 'normal');
+        pdf.text(value, margin + 75, yPos);
+        yPos += 8;
+      });
+
+      // System Components
+      yPos += 5;
+      checkPageBreak(80);
+      pdf.setFontSize(16);
+      pdf.setFont(undefined, 'bold');
+      pdf.setTextColor(24, 119, 242);
+      pdf.text('9. Additional System Components', margin, yPos);
+      yPos += 10;
+
+      const components = [
+        'Mounting & Racking System: Aluminum rails with stainless steel hardware',
+        'DC Wiring: UV-resistant, properly sized cables with MC4 connectors',
+        'AC Disconnect: Required safety disconnect switch',
+        'Monitoring System: Real-time performance tracking via app',
+        'Grounding & Lightning Protection: Proper earthing system',
+        'Junction Boxes: Weather-resistant combiner boxes'
+      ];
+
+      pdf.setFontSize(10);
+      pdf.setTextColor(0, 0, 0);
+      pdf.setFont(undefined, 'normal');
+      components.forEach(component => {
+        checkPageBreak(10);
+        const split = pdf.splitTextToSize(`• ${component}`, pageWidth - 2 * margin - 5);
+        pdf.text(split, margin + 5, yPos);
+        yPos += split.length * 5 + 2;
+      });
+
+      // Maintenance Schedule
+      yPos += 10;
+      checkPageBreak(70);
+      pdf.setFontSize(16);
+      pdf.setFont(undefined, 'bold');
+      pdf.setTextColor(24, 119, 242);
+      pdf.text('10. Maintenance Schedule', margin, yPos);
+      yPos += 10;
+
+      const maintenance = [
+        ['Monthly:', 'Visual inspection for debris, bird droppings, shading'],
+        ['Quarterly:', 'Check monitoring system, verify production levels'],
+        ['Bi-annually:', 'Panel cleaning (if needed based on location)'],
+        ['Annually:', 'Professional inspection, inverter check, connection tightening'],
+        ['Every 5 years:', 'Comprehensive system audit and performance verification']
+      ];
+
+      pdf.setFontSize(10);
+      pdf.setTextColor(0, 0, 0);
+      maintenance.forEach(([freq, task]) => {
+        checkPageBreak(12);
+        pdf.setFont(undefined, 'bold');
+        pdf.text(freq, margin, yPos);
+        pdf.setFont(undefined, 'normal');
+        const splitTask = pdf.splitTextToSize(task, pageWidth - 2 * margin - 40);
+        pdf.text(splitTask, margin + 35, yPos);
+        yPos += Math.max(8, splitTask.length * 5);
+      });
+
+      // Recommendations
+      if (data.recommendations && data.recommendations.length > 0) {
+        yPos += 10;
+        checkPageBreak(40);
+        pdf.setFontSize(16);
+        pdf.setFont(undefined, 'bold');
+        pdf.setTextColor(24, 119, 242);
+        pdf.text('11. Site-Specific Recommendations', margin, yPos);
+        yPos += 10;
+
+        pdf.setFontSize(10);
+        pdf.setTextColor(0, 0, 0);
+        pdf.setFont(undefined, 'normal');
+        data.recommendations.forEach(rec => {
+          checkPageBreak(15);
+          const cleanRec = rec.replace(/[⚠💡🏠]/g, '').trim();
+          const split = pdf.splitTextToSize(`• ${cleanRec}`, pageWidth - 2 * margin - 5);
+          pdf.text(split, margin + 5, yPos);
+          yPos += split.length * 5 + 3;
+        });
+      }
+
+      // Footer on last page
+      pdf.setFontSize(9);
+      pdf.setTextColor(150, 150, 150);
+      pdf.setFont(undefined, 'italic');
+      const footerY = pageHeight - 10;
+      pdf.text('This report is for informational purposes only. Consult with certified solar professionals before installation.', pageWidth / 2, footerY, { align: 'center' });
+
+      // Save PDF
+      const filename = `Solar_Report_${data.lat.toFixed(4)}_${data.lon.toFixed(4)}_${new Date().toISOString().split('T')[0]}.pdf`;
+      pdf.save(filename);
+    }
+  </script>
+</body>
+</html>

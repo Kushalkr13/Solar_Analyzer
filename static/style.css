@@ -1,0 +1,21 @@
+body {
+  font-family: Arial, sans-serif;
+  text-align: center;
+  margin: 0;
+  background: #f7f7f7;
+}
+#map {
+  height: 70vh;
+  width: 90%;
+  margin: 10px auto;
+  border-radius: 10px;
+  border: 2px solid #ccc;
+}
+#result {
+  background: white;
+  width: 60%;
+  margin: 10px auto;
+  padding: 15px;
+  border-radius: 8px;
+  box-shadow: 0 0 10px rgba(0,0,0,0.1);
+}
